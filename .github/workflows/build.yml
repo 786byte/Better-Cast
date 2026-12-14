@@ -1,0 +1,47 @@
+name: Build APKs
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build both APKs
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :tv:assembleDebug :phone:assembleDebug
+          mkdir -p out
+          cp tv/build/outputs/apk/debug/tv-debug.apk out/SubCast-TV.apk
+          cp phone/build/outputs/apk/debug/phone-debug.apk out/SubCast-Remote.apk
+
+      - name: Upload APKs (zip under the run's "Artifacts")
+        uses: actions/upload-artifact@v4
+        with:
+          name: SubCast-APKs
+          path: out/*.apk
+
+      # Also put the APKs on a "latest" release, so there is a simple
+      # direct download link (no zip, no GitHub login needed).
+      - name: Publish to "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --cleanup-tag --yes || true
+          gh release create latest out/SubCast-TV.apk out/SubCast-Remote.apk \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Latest build" \
+            --notes "Built from ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}"
