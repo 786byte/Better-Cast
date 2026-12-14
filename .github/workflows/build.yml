@@ -23,7 +23,12 @@ jobs:
       - name: Build both APKs
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :tv:assembleDebug :phone:assembleDebug
+          # Retry: Maven Central sometimes answers "429 Too Many Requests".
+          for i in 1 2 3; do
+            ./gradlew --no-daemon :tv:assembleDebug :phone:assembleDebug && break
+            if [ "$i" = 3 ]; then exit 1; fi
+            echo "Build failed, retrying in 60s..."; sleep 60
+          done
           mkdir -p out
           cp tv/build/outputs/apk/debug/tv-debug.apk out/SubCast-TV.apk
           cp phone/build/outputs/apk/debug/phone-debug.apk out/SubCast-Remote.apk
